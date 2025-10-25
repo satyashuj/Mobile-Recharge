@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mobile Recharge Demo</title>
+  <style>
+    :root{--bg:#f3f4f6;--card:#ffffff;--accent:#0ea5a4;--muted:#6b7280;--success:#10b981}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; background:var(--bg); margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:420px;background:var(--card);border-radius:12px;box-shadow:0 6px 24px rgba(15,23,42,0.12);padding:22px}
+    h1{font-size:20px;margin:0 0 8px}
+    p.lead{margin:0 0 18px;color:var(--muted)}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"],select{width:100%;padding:10px 12px;border:1px solid #e6e9ee;border-radius:8px;font-size:15px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn{display:inline-block;padding:10px 14px;border-radius:10px;background:var(--accent);color:white;border:0;font-weight:600;cursor:pointer;margin-top:12px}
+    .btn:active{transform:translateY(1px)}
+    .muted{color:var(--muted);font-size:13px;margin-top:8px}
+    .toast{margin-top:16px;padding:12px;border-radius:10px;background:#f0fdf4;color:var(--success);display:none;border:1px solid rgba(16,185,129,0.12)}
+    .toast.show{display:block}
+    .error{color:#ef4444;font-size:13px;margin-top:8px;display:none}
+    .powered{font-size:12px;color:#9ca3af;margin-top:14px;text-align:center}
+    .sim-chip{display:flex;gap:8px;align-items:center}
+    .sim-chip .dot{width:10px;height:10px;border-radius:50%;background:#e6e7ea}
+    .sim-chip input[type=radio]{display:none}
+    .sim-option{padding:8px;border-radius:8px;border:1px solid #eef2f6;cursor:pointer;display:flex;align-items:center;gap:8px}
+    .sim-option.selected{border-color:var(--accent);box-shadow:0 4px 10px rgba(14,165,164,0.08)}
+    .receipt{display:none;margin-top:18px;background:#f9fafb;border-radius:10px;padding:12px;border:1px solid #e5e7eb}
+    .receipt.show{display:block}
+    .receipt h3{margin-top:0;color:var(--success)}
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <h1>Mobile Recharge — Demo</h1>
+    <p class="lead">Phone number daalein, SIM aur amount chunen aur "Recharge" par click karein.</p>
+
+    <form id="rechargeForm" onsubmit="return false;" autocomplete="off">
+      <label for="phone">Phone Number</label>
+      <input id="phone" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" />
+      <div id="phoneError" class="error">Sahi 10-digit number daalein.</div>
+
+      <label style="margin-top:12px;">Choose SIM</label>
+      <div class="row" style="margin-bottom:6px">
+        <div class="sim-option" data-value="SIM 1" tabindex="0">
+          <div class="sim-chip"><div class="dot"></div><strong>SIM 1</strong></div>
+          <small class="muted">(Airtel)</small>
+        </div>
+        <div class="sim-option" data-value="SIM 2" tabindex="0">
+          <div class="sim-chip"><div class="dot"></div><strong>SIM 2</strong></div>
+          <small class="muted">(Vi)</small>
+        </div>
+      </div>
+
+      <input type="hidden" id="simSelected" value="" />
+
+      <label for="amount">Recharge Amount</label>
+      <select id="amount">
+        <option value="">Select Amount</option>
+        <option value="99">₹99</option>
+        <option value="199">₹199</option>
+        <option value="399">₹399</option>
+        <option value="599">₹599</option>
+      </select>
+      <div id="amountError" class="error">Kripya amount select karein.</div>
+
+      <button id="rechargeBtn" class="btn">Recharge</button>
+
+      <div id="result" class="toast" role="status" aria-live="polite">Recharge successfully!</div>
+      <div id="genericError" class="error">Kuch gadbad hui, phir se koshish karein.</div>
+
+      <div id="receipt" class="receipt">
+        <h3>Recharge Receipt</h3>
+        <p><strong>Number:</strong> <span id="rNumber"></span></p>
+        <p><strong>SIM:</strong> <span id="rSim"></span></p>
+        <p><strong>Amount:</strong> ₹<span id="rAmount"></span></p>
+        <p><strong>Date:</strong> <span id="rDate"></span></p>
+      </div>
+
+      <div class="powered"><small>Demo — koi asli transaction nahi hota</small></div>
+    </form>
+  </main>
+
+  <script>
+    const phone = document.getElementById('phone');
+    phone.addEventListener('input', e => {
+      const cleaned = e.target.value.replace(/\D/g,'');
+      e.target.value = cleaned.slice(0,10);
+      document.getElementById('phoneError').style.display = 'none';
+    });
+
+    const simOptions = document.querySelectorAll('.sim-option');
+    simOptions.forEach(opt => {
+      opt.addEventListener('click', () => selectSim(opt));
+      opt.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSim(opt); } });
+    });
+    function selectSim(el){
+      simOptions.forEach(o=>o.classList.remove('selected'));
+      el.classList.add('selected');
+      document.getElementById('simSelected').value = el.getAttribute('data-value');
+    }
+
+    const btn = document.getElementById('rechargeBtn');
+    btn.addEventListener('click', () => {
+      const num = phone.value.trim();
+      const sim = document.getElementById('simSelected').value;
+      const amount = document.getElementById('amount').value;
+      const phoneError = document.getElementById('phoneError');
+      const amountError = document.getElementById('amountError');
+      const result = document.getElementById('result');
+      const genericError = document.getElementById('genericError');
+      const receipt = document.getElementById('receipt');
+
+      phoneError.style.display = 'none';
+      amountError.style.display = 'none';
+      genericError.style.display = 'none';
+      result.classList.remove('show');
+      receipt.classList.remove('show');
+
+      if(!/^\d{10}$/.test(num)){
+        phoneError.style.display = 'block';
+        return;
+      }
+      if(!sim){
+        genericError.textContent = 'Kripya SIM chunen.';
+        genericError.style.display = 'block';
+        return;
+      }
+      if(!amount){
+        amountError.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+
+      setTimeout(()=>{
+        result.textContent = `Recharge successfully!`;
+        result.classList.add('show');
+
+        const now = new Date();
+        const dateStr = now.toLocaleString('hi-IN');
+
+        document.getElementById('rNumber').textContent = num;
+        document.getElementById('rSim').textContent = sim;
+        document.getElementById('rAmount').textContent = amount;
+        document.getElementById('rDate').textContent = dateStr;
+
+        receipt.classList.add('show');
+
+        btn.disabled = false;
+        btn.textContent = 'Recharge';
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
